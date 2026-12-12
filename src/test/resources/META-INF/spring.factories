@@ -1,0 +1,2 @@
+org.springframework.context.ApplicationContextInitializer=\
+com.sportrental.testsupport.it.ContextRecorder
