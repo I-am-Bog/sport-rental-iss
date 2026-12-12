@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<!--
+  Управление пользователями. Доступно только администратору.
+  Таблица: поиск, фильтр по роли и блокировке, сортировка и страницы. В строке таблицы
+  меняется роль, включается и снимается блокировка. Форма ниже таблицы создает учетную
+  запись или меняет ее данные (страницы /admin/users/new и /admin/users/{id}/edit).
+  Учетной записи клиента соответствует карточка клиента, сотруднику и администратору —
+  их ФИО: под выбранной ролью показывается одно из двух полей (js/users.js).
+  Свою роль администратор менять не может: в форме собственной записи поле роли недоступно.
+-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:with="title=${form != null} ? (${userId != null} ? 'Изменение пользователя' : 'Новый пользователь') : 'Пользователи',
+               page='users'"
+      lang="ru">
+<head th:replace="~{fragments/header :: head(${title})}"></head>
+<body>
+
+<nav th:replace="~{fragments/header :: nav(${page})}"></nav>
+
+<main class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h3 mb-0" th:text="${title}">Пользователи</h1>
+        <a th:if="${users != null}" class="btn btn-primary" th:href="@{/admin/users/new}">Создать пользователя</a>
+    </div>
+
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <!-- Таблица пользователей: выводится, когда страница открыта без формы. -->
+    <th:block th:if="${users != null}">
+        <form method="get" th:attr="action=@{/admin/users}" class="row g-2 mb-3" role="search" aria-label="Поиск пользователей">
+            <div class="col-12 col-md-4">
+                <label class="form-label small mb-1" for="search">Поиск по логину, ФИО клиента или сотрудника</label>
+                <input type="search" class="form-control" id="search" name="search" th:value="${search}"
+                       placeholder="Логин или фамилия">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small mb-1" for="role">Роль</label>
+                <select class="form-select" id="role" name="role">
+                    <option value="">Все роли</option>
+                    <option th:each="r : ${roles}" th:value="${r.id}" th:text="${r.label}"
+                            th:selected="${role != null and r.id == role}"></option>
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="enabled">Блокировка</label>
+                <select class="form-select" id="enabled" name="enabled">
+                    <option value="">Все</option>
+                    <option value="true" th:selected="${enabled == true}">Активные</option>
+                    <option value="false" th:selected="${enabled == false}">Заблокированные</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-1 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100">Найти</button>
+            </div>
+            <div class="col-6 col-md-2 d-flex align-items-end">
+                <a class="btn btn-outline-secondary w-100" th:href="@{/admin/users}">Сбросить</a>
+            </div>
+        </form>
+
+        <div class="table-responsive">
+            <table class="table table-striped table-hover align-middle">
+                <thead>
+                <tr>
+                    <th scope="col" th:insert="~{fragments/table :: sort('Логин', 'login')}"></th>
+                    <th scope="col" th:insert="~{fragments/table :: sort('Роль', 'role')}"></th>
+                    <th scope="col" th:insert="~{fragments/table :: sort('Клиент / ФИО', 'customer')}"></th>
+                    <th scope="col" th:insert="~{fragments/table :: sort('Учетная запись', 'enabled')}"></th>
+                    <th scope="col">Действия</th>
+                </tr>
+                </thead>
+                <tbody>
+                <!-- own — собственная запись администратора: роль, блокировку и удаление у нее менять нельзя.
+                     У клиента выводится ФИО из карточки и серым номер карточки (у клиентов бывают одинаковые ФИО),
+                     у сотрудника и администратора — записанное ФИО. -->
+                <tr th:each="u : ${users}" th:with="own=${u.login == #authentication.name}">
+                    <td th:text="${u.login}">client</td>
+                    <td th:text="${u.role.label}">Клиент</td>
+                    <td>
+                        <th:block th:if="${u.customer != null}">
+                            <span th:text="${u.customer.fullName}">Иванов Иван Иванович</span>
+                            <span class="text-muted ms-1" th:text="${'(' + u.customer.id + ')'}">(12)</span>
+                            <span class="text-muted small ms-1" th:if="${u.customer.deleted}">(удалён)</span>
+                        </th:block>
+                        <th:block th:if="${u.customer == null}" th:text="${u.fullName != null ? u.fullName : '—'}">Соколов Андрей Викторович</th:block>
+                    </td>
+                    <td>
+                        <span class="badge" th:classappend="${u.enabled} ? 'text-bg-success' : 'text-bg-danger'"
+                              th:text="${u.enabled} ? 'Активна' : 'Заблокирована'">Активна</span>
+                    </td>
+                    <td>
+                        <!-- Кнопки в одной строке одной высоты: формы сделаны строчно--flex, текст в кнопках центрирован. -->
+                        <div class="d-flex flex-wrap gap-1 align-items-center table-actions">
+                            <a class="btn btn-sm btn-outline-secondary" th:href="@{/admin/users/{id}/edit(id=${u.id})}">Изменить</a>
+                            <form th:action="@{/admin/users/{id}/role(id=${u.id})}" method="post" class="d-flex gap-1 align-items-center">
+                                <select class="form-select form-select-sm" name="roleName"
+                                        th:attr="aria-label=${'Новая роль пользователя ' + u.login}"
+                                        th:disabled="${own}">
+                                    <option th:each="r : ${roles}" th:value="${r.name}" th:text="${r.label}"
+                                            th:selected="${r.name == u.role.name}"></option>
+                                </select>
+                                <button type="submit" class="btn btn-sm btn-outline-secondary" th:disabled="${own}">Сменить роль</button>
+                            </form>
+                            <form th:action="@{/admin/users/{id}/enabled(id=${u.id}, value=${!u.enabled})}" method="post"
+                                  class="d-flex align-items-center">
+                                <button type="submit" class="btn btn-sm"
+                                        th:classappend="${u.enabled} ? 'btn-outline-danger' : 'btn-outline-success'"
+                                        th:text="${u.enabled} ? 'Заблокировать' : 'Разблокировать'"
+                                        th:disabled="${own}">Заблокировать</button>
+                            </form>
+                            <form th:action="@{/admin/users/{id}/delete(id=${u.id})}" method="post"
+                                  class="d-flex align-items-center"
+                                  onsubmit="return confirm('Удалить учетную запись?')">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" th:disabled="${own}">Удалить</button>
+                            </form>
+                        </div>
+                        <div class="small text-muted mt-1" th:if="${own}">
+                            Это ваша учетная запись: роль, блокировку и удаление менять нельзя.
+                        </div>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(users.content)}">
+                    <td colspan="5" class="text-center text-muted py-4">По вашему запросу ничего не найдено</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <nav th:replace="~{fragments/table :: pager(${users})}"></nav>
+    </th:block>
+
+    <!-- Форма учетной записи: выводится на страницах создания и изменения. -->
+    <div class="row justify-content-center" th:if="${form != null}">
+        <div class="col-12 col-lg-9 col-xl-7">
+            <div class="card">
+                <div class="card-body p-4">
+                    <h2 class="h5 card-title mb-3" th:text="${title}">Новый пользователь</h2>
+
+                    <form th:action="${userId != null} ? @{/admin/users/{id}/edit(id=${userId})} : @{/admin/users/new}"
+                          th:object="${form}" method="post" novalidate id="user-form" class="user-form">
+                        <div class="alert alert-danger" th:if="${#fields.hasGlobalErrors()}" role="alert">
+                            <div th:each="err : ${#fields.errors('global')}" th:text="${err}">Сообщение об ошибке</div>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label for="login" class="form-label">Логин</label>
+                                <input type="text" class="form-control" id="login" th:field="*{login}"
+                                       th:classappend="${#fields.hasErrors('*{login}')} ? 'is-invalid'"
+                                       th:readonly="${userId != null}" maxlength="50" autocomplete="off"
+                                       placeholder="ivanov" aria-describedby="login-help">
+                                <div id="login-help" class="form-text"
+                                     th:text="${userId != null} ? 'Логин учетной записи изменить нельзя.' : 'От 3 до 50 символов: латинские буквы, цифры, точка, дефис, подчеркивание.'">
+                                    Логин учетной записи
+                                </div>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('*{login}')}"
+                                     th:errors="*{login}">Сообщение об ошибке</div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label for="password" class="form-label">Пароль</label>
+                                <input type="password" class="form-control" id="password" th:field="*{password}"
+                                       th:classappend="${#fields.hasErrors('*{password}')} ? 'is-invalid'"
+                                       maxlength="200" autocomplete="new-password" aria-describedby="password-help"
+                                       placeholder="Не менее 8 символов">
+                                <div id="password-help" class="form-text"
+                                     th:text="${userId != null} ? 'Оставьте поле пустым, чтобы сохранить текущий пароль.' : 'Не короче 8 символов.'">
+                                    Пароль
+                                </div>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('*{password}')}"
+                                     th:errors="*{password}">Сообщение об ошибке</div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label for="roleName" class="form-label">Роль</label>
+                                <!-- ownAccount — собственная запись администратора: выбор роли недоступен,
+                                     текущая роль передается скрытым полем, чтобы форма отправилась без изменений. -->
+                                <select class="form-select" id="roleName" th:field="*{roleName}"
+                                        th:classappend="${#fields.hasErrors('*{roleName}')} ? 'is-invalid'"
+                                        th:disabled="${ownAccount}">
+                                    <option th:each="r : ${roles}" th:value="${r.name}" th:text="${r.label}"></option>
+                                </select>
+                                <input type="hidden" name="roleName" th:if="${ownAccount}" th:value="${form.roleName}">
+                                <div class="form-text" th:if="${ownAccount}" id="roleName-help">
+                                    Свою роль администратору менять нельзя.
+                                </div>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('*{roleName}')}"
+                                     th:errors="*{roleName}">Сообщение об ошибке</div>
+                            </div>
+                            <!-- Под ролью показывается одно поле: карточка клиента — роли «Клиент», иначе ФИО. -->
+                            <div class="col-12 col-md-6" id="field-customer">
+                                <label for="customerId" class="form-label">Карточка клиента</label>
+                                <select class="form-select" id="customerId" th:field="*{customerId}"
+                                        th:classappend="${#fields.hasErrors('*{customerId}')} ? 'is-invalid'">
+                                    <option value="">Выберите карточку клиента</option>
+                                    <option th:each="c : ${customers}" th:value="${c.id}"
+                                            th:text="${c.fullName + ' — ' + c.phone}"></option>
+                                </select>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('*{customerId}')}"
+                                     th:errors="*{customerId}">Сообщение об ошибке</div>
+                            </div>
+                            <div class="col-12 col-md-6 d-none" id="field-fullname">
+                                <label for="fullName" class="form-label">ФИО</label>
+                                <input type="text" class="form-control letters-only" id="fullName" th:field="*{fullName}"
+                                       th:classappend="${#fields.hasErrors('*{fullName}')} ? 'is-invalid'"
+                                       maxlength="100" autocomplete="off" placeholder="Иванов Иван Иванович">
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('*{fullName}')}"
+                                     th:errors="*{fullName}">Сообщение об ошибке</div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-2 mt-4">
+                            <button type="submit" class="btn btn-primary">Сохранить</button>
+                            <a class="btn btn-outline-secondary" th:href="@{/admin/users}">Отмена</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script th:src="@{/js/users.js}"></script>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+
+</body>
+</html>

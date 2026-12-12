@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<!--
+  Форма аренды. Одна страница для трех случаев, режим задает атрибут mode:
+    book  — клиент бронирует инвентарь на срок (/rentals/book);
+    create — сотрудник оформляет выдачу или бронь на будущее время (/rentals/new);
+    edit  — клиент или сотрудник меняет срок или инвентарь брони (/rentals/{id}/edit).
+  Кнопка «Рассчитать стоимость» отправляет форму с параметром preview и снова показывает
+  страницу с расчетом, не сохраняя ничего. Основная кнопка сохраняет аренду. В расчете
+  показывается формула с подставленными числами; если часы сверх полных суток стоят дороже
+  цены суток, вместо них считается цена суток (так работает min).
+-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:with="title=${mode == 'book'} ? 'Бронирование инвентаря' : (${mode == 'edit'} ? 'Изменение брони' : 'Оформление аренды'),
+               page=${mode == 'book'} ? 'book' : 'issue'"
+      lang="ru">
+<head th:replace="~{fragments/header :: head(${title})}"></head>
+<body>
+
+<nav th:replace="~{fragments/header :: nav(${page})}"></nav>
+
+<main class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-10 col-xl-8">
+            <div class="card">
+                <div class="card-body p-4">
+                    <h1 class="h3 card-title mb-3" th:text="${title}">Оформление аренды</h1>
+
+                    <div class="alert alert-info" th:if="${mode == 'edit' and rental != null}" role="status">
+                        Бронь №<span th:text="${rentalId}">5</span>:
+                        <span th:text="${rental.customer.fullName}">Иванов Иван Иванович</span>,
+                        <span th:text="${rental.item.inventoryNumber + ' — ' + rental.item.name}">СН-001 — Сноуборд</span>.
+                        <span th:if="${rental.status.name() == 'EXPIRED'}">
+                            Срок брони истек: измените срок, и бронь снова станет действующей, или удалите ее.
+                        </span>
+                    </div>
+                    <div class="alert alert-warning" th:if="${mode == 'edit' and rental != null and !editable}" role="alert">
+                        Менять и отменять можно только бронь. Выданный инвентарь сначала нужно принять.
+                    </div>
+
+                    <form th:action="${mode == 'book'} ? @{/rentals/book} : (${mode == 'edit'} ? @{/rentals/{id}/edit(id=${rentalId})} : @{/rentals})"
+                          th:object="${form}" method="post" novalidate>
+
+                        <div class="alert alert-danger" th:if="${#fields.hasGlobalErrors()}" role="alert">
+                            <div th:each="err : ${#fields.errors('global')}" th:text="${err}">Сообщение об ошибке</div>
+                        </div>
+
+                        <div class="row g-3">
+                            <div th:unless="${client}" class="col-12">
+                                <label for="customerId" class="form-label">Клиент</label>
+                                <select class="form-select" id="customerId" th:field="*{customerId}"
+                                        th:classappend="${#fields.hasErrors('*{customerId}')} ? 'is-invalid'">
+                                    <option value="">Выберите клиента</option>
+                                    <option th:each="c : ${customers}" th:value="${c.id}"
+                                            th:text="${c.fullName + ' — ' + c.phone}"></option>
+                                </select>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('*{customerId}')}"
+                                     th:errors="*{customerId}">Сообщение об ошибке</div>
+                            </div>
+
+                            <div class="col-12">
+                                <label for="itemId" class="form-label">Инвентарь</label>
+                                <!-- В списке только единицы со статусом «Доступна». После названия указано, до какого времени
+                                     единица уже занята другими арендами. extraItem — единица изменяемой брони, если она
+                                     выбыла из списка доступных. -->
+                                <select class="form-select" id="itemId" th:field="*{itemId}"
+                                        th:classappend="${#fields.hasErrors('*{itemId}')} ? 'is-invalid'"
+                                        aria-describedby="itemId-help">
+                                    <option value="">Выберите инвентарь</option>
+                                    <option th:each="i : ${items}" th:value="${i.id}"
+                                            th:text="${i.inventoryNumber + ' — ' + i.name + ' (' + i.size + ')' + (busyNotes.get(i.id) != null ? ' — ' + busyNotes.get(i.id) : '')}"></option>
+                                    <option th:if="${extraItem != null}" th:value="${extraItem.id}"
+                                            th:text="${extraItem.inventoryNumber + ' — ' + extraItem.name + ' (' + extraItem.size + ')'}"></option>
+                                </select>
+                                <div id="itemId-help" class="form-text">
+                                    После названия указано, до какого времени единица занята. На занятый срок система бронировать не даст.
+                                </div>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('*{itemId}')}"
+                                     th:errors="*{itemId}">Сообщение об ошибке</div>
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label for="start" class="form-label">Дата и время начала</label>
+                                <!-- Значение даты выводится в формате поля datetime-local, поэтому th:value задан явно.
+                                     При новой брони и оформлении календарь не предлагает время раньше текущего (min);
+                                     при изменении брони прошедшее начало разрешено, если бронь уже началась. -->
+                                <input type="datetime-local" class="form-control" id="start" th:field="*{start}"
+                                       th:value="${form.start != null ? #temporals.format(form.start, 'yyyy-MM-dd''T''HH:mm') : ''}"
+                                       th:attr="min=${mode == 'edit'} ? null : ${#temporals.format(now, 'yyyy-MM-dd''T''HH:mm')}"
+                                       th:classappend="${#fields.hasErrors('*{start}')} ? 'is-invalid'">
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('*{start}')}"
+                                     th:errors="*{start}">Сообщение об ошибке</div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label for="end" class="form-label">Дата и время окончания</label>
+                                <input type="datetime-local" class="form-control" id="end" th:field="*{end}"
+                                       th:value="${form.end != null ? #temporals.format(form.end, 'yyyy-MM-dd''T''HH:mm') : ''}"
+                                       th:classappend="${#fields.hasErrors('*{end}')} ? 'is-invalid'">
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('*{end}')}"
+                                     th:errors="*{end}">Сообщение об ошибке</div>
+                            </div>
+                        </div>
+
+                        <p class="text-muted small mt-3 mb-2" th:if="${mode != 'edit'}">
+                            Бронировать можно не позднее чем за
+                            <span th:text="${bookingHorizonMonths}">2</span> мес., то есть с началом не позже
+                            <span th:text="${#temporals.format(bookingHorizon, 'dd.MM.yyyy HH:mm')}">01.02.2027 10:00</span>.
+                            <span th:if="${openBookings != null}">
+                                У вас открытых броней: <span th:text="${openBookings}">1</span> из
+                                <span th:text="${maxOpenBookings}">5</span>.
+                            </span>
+                        </p>
+
+                        <div class="form-text mt-3">
+                            Срок аренды — не более 30 суток.<br>
+                            Стоимость = N × цена суток + min(R × цена часа, цена суток),
+                            где N — полные сутки, R — часы сверх них.
+                        </div>
+
+                        <!-- Расчет: итог, формула с подставленными числами и пояснение, что именно выбралось в min. -->
+                        <div class="alert alert-success mt-4 mb-0" th:if="${estimate != null}" role="status"
+                             th:with="day=${#numbers.formatDecimal(estimate.pricePerDay(), 1, 'WHITESPACE', 2, 'COMMA')},
+                                      hour=${#numbers.formatDecimal(estimate.pricePerHour(), 1, 'WHITESPACE', 2, 'COMMA')},
+                                      total=${#numbers.formatDecimal(estimate.total(), 1, 'WHITESPACE', 2, 'COMMA')},
+                                      rest=${#numbers.formatDecimal(estimate.restCost(), 1, 'WHITESPACE', 2, 'COMMA')},
+                                      hoursCost=${#numbers.formatDecimal(estimate.restHoursCost(), 1, 'WHITESPACE', 2, 'COMMA')},
+                                      daysCost=${#numbers.formatDecimal(estimate.total().subtract(estimate.restCost()), 1, 'WHITESPACE', 2, 'COMMA')}">
+                            <div class="fw-bold">
+                                Предварительная стоимость: <span th:text="${total}">1 250,00</span> ₽
+                            </div>
+                            <div class="small text-nowrap">
+                                Стоимость = <span th:text="${estimate.fullDays()}">1</span> × <span th:text="${day}">800,00</span>
+                                + min(<span th:text="${estimate.restHours()}">3</span> × <span th:text="${hour}">150,00</span>,
+                                <span th:text="${day}">800,00</span>)
+                                = <span th:text="${daysCost}">800,00</span> + <span th:text="${rest}">450,00</span>
+                                = <span th:text="${total}">1 250,00</span> ₽
+                            </div>
+                            <!-- R = 0: только полные сутки. -->
+                            <div class="small" th:if="${estimate.restHours() == 0}">
+                                <span th:text="${estimate.fullDays()}">1</span> сут × <span th:text="${day}">800,00</span> ₽
+                                = <span th:text="${total}">800,00</span> ₽, остатка часов нет.
+                            </div>
+                            <!-- R > 0 и часы дешевле цены суток: считается произведение R × цена часа. -->
+                            <div class="small" th:if="${estimate.restHours() > 0 and !estimate.restUsesDayPrice()}">
+                                <span th:text="${estimate.fullDays()}">1</span> сут × <span th:text="${day}">800,00</span> ₽
+                                + <span th:text="${estimate.restHours()}">3</span> ч × <span th:text="${hour}">150,00</span> ₽
+                                = <span th:text="${hoursCost}">450,00</span> ₽ (дешевле цены суток
+                                <span th:text="${day}">800,00</span> ₽) = <span th:text="${total}">1 250,00</span> ₽.
+                            </div>
+                            <!-- R > 0, но часы стоят дороже цены суток: min выбирает цену суток. -->
+                            <div class="small" th:if="${estimate.restUsesDayPrice()}">
+                                <span th:text="${estimate.fullDays()}">1</span> сут × <span th:text="${day}">800,00</span> ₽
+                                + <span th:text="${estimate.restHours()}">5</span> ч × <span th:text="${hour}">150,00</span> ₽
+                                = <span th:text="${hoursCost}">750,00</span> ₽ — это дороже цены суток, поэтому остаток
+                                считается по цене суток: <span th:text="${rest}">800,00</span> ₽.
+                                Итого <span th:text="${total}">1 600,00</span> ₽.
+                            </div>
+                        </div>
+                        <p class="text-muted small mt-4 mb-0" th:if="${estimate == null}">
+                            Выберите инвентарь и срок и нажмите «Рассчитать стоимость», чтобы увидеть сумму до подтверждения.
+                        </p>
+
+                        <div class="d-flex flex-wrap gap-2 mt-4">
+                            <button type="submit" name="preview" value="1" class="btn btn-outline-primary">Рассчитать стоимость</button>
+                            <button type="submit" class="btn btn-primary guard-submit" th:if="${editable == null or editable}"
+                                    th:text="${mode == 'book'} ? 'Забронировать' : (${mode == 'edit'} ? 'Сохранить' : 'Оформить')">
+                                Забронировать
+                            </button>
+                            <!-- Отмена: из бронирования и оформления — в каталог, из изменения брони — назад к списку аренд. -->
+                            <a class="btn btn-outline-secondary"
+                               th:href="${mode == 'edit'} ? (${client} ? @{/rentals/my} : @{/rentals}) : @{/inventory}">Отмена</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+
+</body>
+</html>

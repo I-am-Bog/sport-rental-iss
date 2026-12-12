@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<!--
+  Плиточный вид каталога: карточки единиц инвентаря с фотографией, категорией, размером,
+  ценами, состоянием, занятостью и кнопками действий. Фрагмент tiles вставляется
+  в inventory/list.html и использует его атрибуты модели: items, photoIds, busyNotes.
+  Фотография берется из базы по адресу /inventory/{id}/photo; если фото нет, выводится заглушка.
+-->
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      lang="ru">
+<body>
+
+<!-- Строки каталога: каждая плитка помечена data-item — по этой отметке скрипт «Показать ещё»
+     дописывает новые плитки к уже показанным. -->
+<div th:fragment="tiles" class="row g-3 catalog-tiles" id="catalog-list">
+    <div class="col-12 col-sm-6 col-lg-4 col-xl-3" th:each="item : ${items}" data-item
+         th:attr="data-item-id=${item.id}"
+         th:with="note=${busyNotes.get(item.id)}, tariff=${item.category.tariff}">
+        <div class="card h-100 item-card">
+            <div class="item-photo">
+                <img th:if="${photoIds.contains(item.id)}" class="item-photo-img" loading="lazy"
+                     th:src="@{/inventory/{id}/photo(id=${item.id})}" th:alt="${'Фото: ' + item.name}">
+                <div th:unless="${photoIds.contains(item.id)}"
+                     class="item-photo-img item-photo-empty d-flex align-items-center justify-content-center text-muted small">
+                    Нет фото
+                </div>
+                <span class="badge item-number" th:text="${item.inventoryNumber}">SKI-001</span>
+            </div>
+            <div class="card-body d-flex flex-column">
+                <h2 class="h6 card-title mb-1" th:text="${item.name}">Сноуборд</h2>
+                <div class="text-muted small"
+                     th:text="${item.category.name + ' · ' + (item.size != null and !item.size.isBlank() ? item.size : '—')}">
+                    Сноуборды · 154
+                </div>
+                <div class="small mt-2">
+                    <span class="fw-semibold" th:text="${#numbers.formatDecimal(tariff.pricePerHour, 1, 'WHITESPACE', 2, 'COMMA')}">150,00</span> ₽/ч
+                    <span class="text-muted">·</span>
+                    <span class="fw-semibold" th:text="${#numbers.formatDecimal(tariff.pricePerDay, 1, 'WHITESPACE', 2, 'COMMA')}">800,00</span> ₽/сутки
+                </div>
+                <div class="mt-2 mb-2 small">
+                    <span class="badge"
+                          th:classappend="${item.status.name() == 'AVAILABLE'} ? 'text-bg-success' : (${item.status.name() == 'IN_REPAIR'} ? 'text-bg-secondary' : 'text-bg-dark')"
+                          th:text="${item.status.label}">Доступна</span>
+                    <span class="badge text-bg-success" th:if="${item.status.name() == 'AVAILABLE' and note == null}">Свободна</span>
+                    <span class="badge text-bg-warning text-dark" th:if="${item.status.name() == 'AVAILABLE' and note != null}"
+                          th:text="${'Занята: ' + note}">Занята: выдана до 25.11.2026 18:00</span>
+                    <div class="text-muted mt-1" th:text="${'Состояние: ' + item.condition.label}">Состояние: Хорошее</div>
+                </div>
+                <div class="mt-auto d-flex flex-wrap gap-1 align-items-center table-actions">
+                    <a sec:authorize="hasRole('CLIENT')" th:if="${item.status.name() == 'AVAILABLE'}"
+                       class="btn btn-sm btn-outline-primary" th:href="@{/rentals/book(itemId=${item.id})}">Забронировать</a>
+                    <a sec:authorize="hasRole('STAFF')" class="btn btn-sm btn-outline-primary"
+                       th:href="@{/rentals/new(itemId=${item.id})}" title="Оформить выдачу или бронь на будущее время">Выдать</a>
+                    <a sec:authorize="hasRole('STAFF')" class="btn btn-sm btn-outline-secondary"
+                       th:href="@{/inventory/{id}/edit(id=${item.id})}">Изменить</a>
+                    <form sec:authorize="hasRole('STAFF')" th:action="@{/inventory/{id}/delete(id=${item.id})}" method="post"
+                          class="d-flex align-items-center" onsubmit="return confirm('Удалить эту единицу инвентаря?')">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Удалить</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12" th:if="${#lists.isEmpty(items.content)}">
+        <p class="text-center text-muted py-4 mb-0">По вашему запросу ничего не найдено</p>
+    </div>
+</div>
+
+</body>
+</html>

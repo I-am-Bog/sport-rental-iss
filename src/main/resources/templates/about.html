@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<!--
+  Страница «Об авторе». Доступна из главного меню всем пользователям, включая гостей.
+  Данные автора берутся из настроек приложения (ключи app.author.* в application.properties),
+  поэтому для их заполнения не нужно менять код. Пока значение не задано, выводится «Не указано».
+-->
+<html xmlns:th="http://www.thymeleaf.org" th:with="title='Об авторе', page='about'" lang="ru">
+<head th:replace="~{fragments/header :: head(${title})}"></head>
+<body>
+
+<nav th:replace="~{fragments/header :: nav(${page})}"></nav>
+
+<main class="container py-4">
+    <h1 class="h3 mb-4" th:text="${title}">Об авторе</h1>
+
+    <div class="row g-4">
+        <div class="col-12 col-lg-7">
+            <div class="card h-100">
+                <div class="card-body p-4">
+                    <h2 class="h5 card-title mb-3">Автор проекта</h2>
+                    <dl class="row mb-0">
+                        <dt class="col-sm-5">Фамилия, имя, отчество</dt>
+                        <dd class="col-sm-7" th:text="${#strings.isEmpty(fullName) ? 'Не указано' : fullName}">Не указано</dd>
+
+                        <dt class="col-sm-5">Группа, учебное заведение</dt>
+                        <dd class="col-sm-7" th:text="${#strings.isEmpty(group) ? 'Не указано' : group}">Не указано</dd>
+
+                        <dt class="col-sm-5">Контактные данные</dt>
+                        <dd class="col-sm-7" th:text="${#strings.isEmpty(contacts) ? 'Не указано' : contacts}">Не указано</dd>
+
+                        <dt class="col-sm-5">Опыт работы с технологиями проекта</dt>
+                        <dd class="col-sm-7"
+                            th:text="${#strings.isEmpty(experience) ? 'Не указано' : experience}">Не указано</dd>
+
+                        <dt class="col-sm-5">Дата начала работы</dt>
+                        <dd class="col-sm-7" th:text="${#strings.isEmpty(workStart) ? 'Не указано' : workStart}">Не указано</dd>
+
+                        <dt class="col-sm-5">Дата завершения работы</dt>
+                        <dd class="col-sm-7" th:text="${#strings.isEmpty(workFinish) ? 'Не указано' : workFinish}">Не указано</dd>
+                    </dl>
+                    <p class="alert alert-warning small mt-4 mb-0" th:if="${#strings.isEmpty(fullName)}" role="note">
+                        Данные автора не заполнены. Задайте ключи <code>app.author.*</code> в файле
+                        <code>src/main/resources/application.properties</code> и перезапустите приложение.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-5">
+            <div class="card h-100">
+                <div class="card-body p-4">
+                    <h2 class="h5 card-title mb-3">О проекте</h2>
+                    <p>
+                        Информационно-справочная система пункта проката спортивного инвентаря: каталог инвентаря,
+                        бронирование и выдача, прием с расчетом стоимости и штрафов, база клиентов, роли пользователей
+                        и статистика по арендам.
+                    </p>
+                    <p class="mb-2 text-muted small">Трехзвенная архитектура: клиентская часть на Thymeleaf, серверная на Spring Boot, база данных PostgreSQL.</p>
+                    <h3 class="h6 mt-3">Технологии</h3>
+                    <ul class="mb-0">
+                        <li>Java 21</li>
+                        <li>Spring Boot 3.5, Spring Web MVC</li>
+                        <li>Spring Data JPA и Hibernate (ORM)</li>
+                        <li>Spring Security: три роли, хеширование паролей BCrypt, защита от CSRF</li>
+                        <li>PostgreSQL 17</li>
+                        <li>Thymeleaf и Bootstrap 5.3</li>
+                        <li>Chart.js 4 для диаграммы статистики</li>
+                        <li>Maven для сборки</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+
+</body>
+</html>

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<!--
+  Таблица аренд. Сотрудник и администратор видят все аренды с фильтром по статусу и клиенту
+  (адрес /rentals), клиент — только свои собственные вместе с карточкой клиента (/rentals/my).
+  Набор кнопок действий зависит от роли и статуса аренды: «Выдать» стоит перед «Изменить»,
+  «Отменить» вынесена на отдельную строку. Суммы платежей не переносятся по частям.
+-->
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:with="title=${own} ? 'Мои аренды' : 'Аренды', page=${own} ? 'my' : 'rentals'"
+      lang="ru">
+<head th:replace="~{fragments/header :: head(${title})}"></head>
+<body>
+
+<nav th:replace="~{fragments/header :: nav(${page})}"></nav>
+
+<main class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h3 mb-0" th:text="${title}">Аренды</h1>
+        <a sec:authorize="hasRole('CLIENT')" class="btn btn-primary" th:href="@{/rentals/book}">Забронировать инвентарь</a>
+        <a sec:authorize="hasRole('STAFF')" class="btn btn-primary" th:href="@{/rentals/new}">Оформить выдачу</a>
+    </div>
+
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <!-- Карточка клиента: видит только сам клиент на странице своих аренд. -->
+    <div class="card mb-4" th:if="${own}">
+        <div class="card-body">
+            <h2 class="h6 text-uppercase text-muted mb-3">Мои данные</h2>
+            <p th:if="${customer == null}" class="mb-0">Карточка клиента не заполнена. Обратитесь к сотруднику пункта проката.</p>
+            <dl class="row mb-0" th:if="${customer != null}">
+                <dt class="col-sm-3">Фамилия, имя, отчество</dt>
+                <dd class="col-sm-9" th:text="${customer.fullName}">Иванов Иван Иванович</dd>
+                <dt class="col-sm-3">Телефон</dt>
+                <dd class="col-sm-9" th:text="${customer.phone}">+7 900 123-45-67</dd>
+                <dt class="col-sm-3">Электронная почта</dt>
+                <dd class="col-sm-9" th:text="${customer.email != null and !customer.email.isBlank() ? customer.email : '—'}">mail@example.ru</dd>
+            </dl>
+            <p class="small text-muted mt-3 mb-0">Изменить фамилию, телефон или почту может сотрудник пункта проката.</p>
+        </div>
+    </div>
+
+    <div class="alert alert-info py-2" th:if="${!own and customer != null}" role="status">
+        Показаны аренды клиента: <strong th:text="${customer.fullName}">Иванов Иван Иванович</strong>.
+        <a th:href="@{/rentals}">Показать все аренды</a>
+    </div>
+
+    <form method="get" th:attr="action=${own} ? @{/rentals/my} : @{/rentals}" class="row g-2 mb-3"
+          role="search" aria-label="Поиск аренд">
+        <div class="col-12 col-md-5">
+            <label class="form-label small mb-1" for="search">Поиск по клиенту, инвентарю или инвентарному номеру</label>
+            <input type="search" class="form-control" id="search" name="search" th:value="${search}"
+                   placeholder="Иванов или SKI-001">
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label small mb-1" for="status">Статус</label>
+            <select class="form-select" id="status" name="status">
+                <option value="">Все аренды</option>
+                <option th:each="s : ${statuses}" th:value="${s}" th:text="${s.label}"
+                        th:selected="${s == status}"></option>
+            </select>
+        </div>
+        <div class="col-6 col-md-2 d-flex align-items-end">
+            <button type="submit" class="btn btn-primary w-100">Найти</button>
+        </div>
+        <div class="col-6 col-md-2 d-flex align-items-end">
+            <a class="btn btn-outline-secondary w-100" th:href="${own} ? @{/rentals/my} : @{/rentals}">Сбросить</a>
+        </div>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table table-striped table-hover align-middle">
+            <thead>
+            <tr>
+                <th scope="col">№</th>
+                <th:block th:if="${!own}">
+                    <th scope="col" th:insert="~{fragments/table :: sort('Клиент', 'customer')}"></th>
+                </th:block>
+                <th scope="col" th:insert="~{fragments/table :: sort('Инвентарь', 'item')}"></th>
+                <th scope="col" th:insert="~{fragments/table :: sort('Выдача', 'start')}"></th>
+                <th scope="col" th:insert="~{fragments/table :: sort('Возврат по плану', 'end')}"></th>
+                <th scope="col" th:insert="~{fragments/table :: sort('Возвращена', 'returned')}"></th>
+                <th scope="col" th:insert="~{fragments/table :: sort('Статус', 'status')}"></th>
+                <th scope="col" class="text-end" th:insert="~{fragments/table :: sort('Стоимость', 'cost')}"></th>
+                <th scope="col">Платежи</th>
+                <th scope="col">Действия</th>
+            </tr>
+            </thead>
+            <tbody>
+            <!-- Строка аренды. pays — платежи по аренде, overdue — просрочка: инвентарь выдан и не возвращен в срок.
+                 Клиент, удаленный из базы, помечается серым «(удалён)», номер карточки выводится серым рядом с ФИО. -->
+            <tr th:each="r : ${rentals}"
+                th:with="pays=${payments.get(r.id)}, overdue=${r.status.name() == 'ACTIVE' and r.plannedEnd.isBefore(now)}">
+                <td th:text="${r.id}">12</td>
+                <td th:if="${!own}">
+                    <span th:text="${r.customer.fullName}">Иванов Иван Иванович</span>
+                    <span class="text-muted ms-1" th:text="${'(' + r.customer.id + ')'}">(12)</span>
+                    <span class="text-muted small ms-1" th:if="${r.customer.deleted}">(удалён)</span>
+                </td>
+                <td th:text="${r.item.inventoryNumber + ' — ' + r.item.name}">СН-001 — Сноуборд</td>
+                <td class="text-nowrap" th:text="${#temporals.format(r.startTime, 'dd.MM.yyyy HH:mm')}">25.11.2026 10:00</td>
+                <td class="text-nowrap" th:text="${#temporals.format(r.plannedEnd, 'dd.MM.yyyy HH:mm')}">26.11.2026 10:00</td>
+                <td class="text-nowrap"
+                    th:text="${r.actualEnd != null ? #temporals.format(r.actualEnd, 'dd.MM.yyyy HH:mm') : '—'}">26.11.2026 09:30</td>
+                <td class="text-nowrap">
+                    <span class="badge"
+                          th:classappend="${r.status.name() == 'BOOKED'} ? 'text-bg-info text-dark' : (${r.status.name() == 'ACTIVE'} ? 'text-bg-primary' : (${r.status.name() == 'EXPIRED'} ? 'text-bg-warning text-dark' : 'text-bg-secondary'))"
+                          th:text="${r.status.label}">Выдана</span>
+                    <span class="badge text-bg-danger" th:if="${overdue}">просрочена</span>
+                </td>
+                <td class="text-end text-nowrap"
+                    th:text="${#numbers.formatDecimal(r.totalCost, 1, 'WHITESPACE', 2, 'COMMA')} + ' ₽'">1 200,00 ₽</td>
+                <td class="small text-nowrap">
+                    <span th:if="${pays == null or #lists.isEmpty(pays)}" class="text-muted">Не оплачено</span>
+                    <div th:each="p : ${pays}" class="text-nowrap">
+                        <span th:text="${p.kind.label}">Оплата аренды</span>:
+                        <span class="text-nowrap" th:text="${#numbers.formatDecimal(p.amount, 1, 'WHITESPACE', 2, 'COMMA')}">1 200,00</span> ₽
+                    </div>
+                </td>
+                <td class="text-nowrap">
+                    <!-- Забронированная или истекшая бронь: «Выдать» (сотрудник) и «Изменить» в одной строке,
+                         «Отменить» на следующей строке. -->
+                    <th:block th:if="${r.status.name() == 'BOOKED' or r.status.name() == 'EXPIRED'}">
+                        <div class="d-flex flex-wrap gap-1 align-items-center table-actions">
+                            <form sec:authorize="hasRole('STAFF')" th:if="${r.status.name() == 'BOOKED'}"
+                                  th:action="@{/rentals/{id}/issue(id=${r.id})}" method="post" class="d-flex align-items-center"
+                                  onsubmit="return confirm('Выдать инвентарь клиенту?')">
+                                <button type="submit" class="btn btn-sm btn-primary guard-submit">Выдать</button>
+                            </form>
+                            <a sec:authorize="hasAnyRole('CLIENT','STAFF')" class="btn btn-sm btn-outline-secondary"
+                               th:href="@{/rentals/{id}/edit(id=${r.id})}">Изменить</a>
+                        </div>
+                        <form sec:authorize="hasAnyRole('CLIENT','STAFF')"
+                              th:action="@{/rentals/{id}/delete(id=${r.id})}" method="post" class="d-flex align-items-center mt-1"
+                              onsubmit="return confirm('Отменить бронь?')">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Отменить</button>
+                        </form>
+                    </th:block>
+                    <a sec:authorize="hasRole('STAFF')" th:if="${r.status.name() == 'ACTIVE'}"
+                       class="btn btn-sm btn-outline-primary" th:href="@{/rentals/{id}/return(id=${r.id})}">Принять</a>
+                    <span th:if="${r.status.name() == 'RETURNED'}" class="text-muted small">Аренда закрыта</span>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(rentals.content)}">
+                <td colspan="10" class="text-center text-muted py-4">По вашему запросу ничего не найдено</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <nav th:replace="~{fragments/table :: pager(${rentals})}"></nav>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+
+</body>
+</html>

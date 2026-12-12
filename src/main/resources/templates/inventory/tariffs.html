@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<!--
+  Категории и тарифы. Доступно только сотруднику. Тариф задается вместе с категорией:
+  цена часа и цена суток, по которым считается стоимость аренды. Цена должна быть больше нуля.
+  Одна и та же форма служит для добавления категории и для изменения тарифа (edit в адресе).
+-->
+<html xmlns:th="http://www.thymeleaf.org" th:with="page='tariffs', title='Категории и тарифы'" lang="ru">
+<head th:replace="~{fragments/header :: head(${title})}"></head>
+<body>
+
+<nav th:replace="~{fragments/header :: nav(${page})}"></nav>
+
+<main class="container py-4">
+    <h1 class="h3 mb-3" th:text="${title}">Категории и тарифы</h1>
+
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <div class="card mb-4">
+        <div class="card-body p-4">
+            <h2 class="h5 card-title mb-3"
+                th:text="${form.categoryId != null ? 'Изменение тарифа категории «' + form.name + '»' : 'Новая категория с тарифом'}">
+                Новая категория с тарифом
+            </h2>
+
+            <form th:action="${form.categoryId != null} ? @{/tariffs/{id}/edit(id=${form.categoryId})} : @{/tariffs/new}"
+                  th:object="${form}" method="post" novalidate>
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label for="name" class="form-label">Название категории</label>
+                        <input type="text" class="form-control" id="name" th:field="*{name}"
+                               th:classappend="${#fields.hasErrors('*{name}')} ? 'is-invalid'"
+                               maxlength="100" placeholder="Например, лыжи">
+                        <div class="invalid-feedback" th:if="${#fields.hasErrors('*{name}')}"
+                             th:errors="*{name}">Сообщение об ошибке</div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label for="pricePerHour" class="form-label">Цена за час, ₽</label>
+                        <!-- Числа выводятся без форматирования по локали: поле type="number" понимает только точку. -->
+                        <input type="number" class="form-control" id="pricePerHour" th:field="*{pricePerHour}"
+                               th:value="${form.pricePerHour != null ? form.pricePerHour.toPlainString() : ''}"
+                               th:classappend="${#fields.hasErrors('*{pricePerHour}')} ? 'is-invalid'"
+                               step="0.01" min="0" inputmode="decimal">
+                        <div class="invalid-feedback" th:if="${#fields.hasErrors('*{pricePerHour}')}"
+                             th:errors="*{pricePerHour}">Сообщение об ошибке</div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label for="pricePerDay" class="form-label">Цена за сутки, ₽</label>
+                        <input type="number" class="form-control" id="pricePerDay" th:field="*{pricePerDay}"
+                               th:value="${form.pricePerDay != null ? form.pricePerDay.toPlainString() : ''}"
+                               th:classappend="${#fields.hasErrors('*{pricePerDay}')} ? 'is-invalid'"
+                               step="0.01" min="0" inputmode="decimal">
+                        <div class="invalid-feedback" th:if="${#fields.hasErrors('*{pricePerDay}')}"
+                             th:errors="*{pricePerDay}">Сообщение об ошибке</div>
+                    </div>
+                </div>
+                <p class="form-text mt-3 mb-0">
+                    Стоимость аренды = N × цена суток + min(R × цена часа, цена суток), где N — полные сутки, R — часы сверх них.
+                </p>
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    <button type="submit" class="btn btn-primary"
+                            th:text="${form.categoryId != null} ? 'Сохранить тариф' : 'Добавить'">Добавить</button>
+                    <a th:if="${form.categoryId != null}" class="btn btn-outline-secondary" th:href="@{/tariffs}">Отменить изменение</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <form method="get" th:attr="action=@{/tariffs}" class="row g-2 mb-3" role="search" aria-label="Поиск категории">
+        <div class="col-12 col-md-6">
+            <label class="form-label small mb-1" for="search">Поиск по названию категории</label>
+            <input type="search" class="form-control" id="search" name="search" th:value="${search}">
+        </div>
+        <div class="col-6 col-md-2 d-flex align-items-end">
+            <button type="submit" class="btn btn-primary w-100">Найти</button>
+        </div>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table table-striped table-hover align-middle">
+            <thead>
+            <tr>
+                <th scope="col">Категория</th>
+                <th scope="col" class="text-end">Цена за час</th>
+                <th scope="col" class="text-end">Цена за сутки</th>
+                <th scope="col" class="text-end">Единиц инвентаря</th>
+                <th scope="col">Действия</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="t : ${tariffs}">
+                <td th:text="${t.category.name}">Лыжи</td>
+                <td class="text-end text-nowrap"
+                    th:text="${#numbers.formatDecimal(t.pricePerHour, 1, 'WHITESPACE', 2, 'COMMA')} + ' ₽'">150,00 ₽</td>
+                <td class="text-end text-nowrap"
+                    th:text="${#numbers.formatDecimal(t.pricePerDay, 1, 'WHITESPACE', 2, 'COMMA')} + ' ₽'">800,00 ₽</td>
+                <td class="text-end" th:text="${itemCounts.get(t.category.id) != null ? itemCounts.get(t.category.id) : 0}">0</td>
+                <td class="text-nowrap">
+                    <a class="btn btn-sm btn-outline-secondary"
+                       th:href="@{/tariffs(edit=${t.category.id})}">Изменить</a>
+                    <form th:action="@{/tariffs/{id}/delete(id=${t.category.id})}" method="post" class="d-inline"
+                          onsubmit="return confirm('Удалить категорию с тарифом?')">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Удалить</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(tariffs)}">
+                <td colspan="5" class="text-center text-muted py-4">По вашему запросу ничего не найдено</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+
+</body>
+</html>

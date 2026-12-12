@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<!--
+  Добавление и изменение единицы инвентаря. Доступно только сотруднику.
+  Одна и та же страница служит формой добавления (itemId равен null) и формой правки.
+  Ошибки заполнения выводятся под тем полем, где они допущены. Форма отправляется как
+  multipart: вместе с данными можно загрузить фотографию единицы для плиточного вида каталога
+  (JPEG, PNG или GIF до 5 МБ), а при правке — заменить или удалить прежнее фото.
+-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:with="title=${itemId != null} ? 'Изменение инвентаря' : 'Новый инвентарь', page='catalog'"
+      lang="ru">
+<head th:replace="~{fragments/header :: head(${title})}"></head>
+<body>
+
+<nav th:replace="~{fragments/header :: nav(${page})}"></nav>
+
+<main class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-9 col-xl-7">
+            <div class="card">
+                <div class="card-body p-4">
+                    <h1 class="h3 card-title mb-3" th:text="${title}">Новый инвентарь</h1>
+
+                    <!-- Слишком большой или нечитаемый файл: запрос не разбирается, обработчик ошибок
+                         возвращает в форму с кодом photoError в адресе. -->
+                    <div class="alert alert-danger" th:if="${param.photoError}" role="alert">
+                        <span th:text="${param.photoError[0] == 'unreadable'}
+                                  ? 'Фото не загружено: не удалось прочитать отправленный файл. Попробуйте еще раз.'
+                                  : 'Фото не загружено: файл больше 5 МБ. Выберите файл поменьше.'">Сообщение об ошибке</span>
+                    </div>
+
+                    <form th:action="${itemId != null} ? @{/inventory/{id}/edit(id=${itemId})} : @{/inventory/new}"
+                          th:object="${form}" method="post" enctype="multipart/form-data" novalidate>
+                        <div class="mb-3">
+                            <label for="inventoryNumber" class="form-label">Инвентарный номер</label>
+                            <input type="text" class="form-control" id="inventoryNumber" th:field="*{inventoryNumber}"
+                                   th:classappend="${#fields.hasErrors('*{inventoryNumber}')} ? 'is-invalid'"
+                                   maxlength="30" placeholder="SKI-001" aria-describedby="inventoryNumber-help">
+                            <div id="inventoryNumber-help" class="form-text">Уникальный номер единицы, например СН-001.</div>
+                            <div class="invalid-feedback" th:if="${#fields.hasErrors('*{inventoryNumber}')}"
+                                 th:errors="*{inventoryNumber}">Сообщение об ошибке</div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="name" class="form-label">Название</label>
+                            <input type="text" class="form-control" id="name" th:field="*{name}"
+                                   th:classappend="${#fields.hasErrors('*{name}')} ? 'is-invalid'"
+                                   maxlength="150" placeholder="Например, сноуборд">
+                            <div class="invalid-feedback" th:if="${#fields.hasErrors('*{name}')}"
+                                 th:errors="*{name}">Сообщение об ошибке</div>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label for="categoryId" class="form-label">Категория</label>
+                                <select class="form-select" id="categoryId" th:field="*{categoryId}"
+                                        th:classappend="${#fields.hasErrors('*{categoryId}')} ? 'is-invalid'">
+                                    <option value="">Выберите категорию</option>
+                                    <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"></option>
+                                </select>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('*{categoryId}')}"
+                                     th:errors="*{categoryId}">Сообщение об ошибке</div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label for="size" class="form-label">Размер или другой параметр</label>
+                                <input type="text" class="form-control" id="size" th:field="*{size}"
+                                       th:classappend="${#fields.hasErrors('*{size}')} ? 'is-invalid'"
+                                       maxlength="20" placeholder="154, 42, рост 170">
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('*{size}')}"
+                                     th:errors="*{size}">Сообщение об ошибке</div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label for="condition" class="form-label">Состояние</label>
+                                <select class="form-select" id="condition" th:field="*{condition}">
+                                    <option th:each="c : ${conditions}" th:value="${c}" th:text="${c.label}"></option>
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label for="status" class="form-label">Статус</label>
+                                <select class="form-select" id="status" th:field="*{status}"
+                                        aria-describedby="status-help">
+                                    <option th:each="s : ${statuses}" th:value="${s}" th:text="${s.label}"></option>
+                                </select>
+                                <div id="status-help" class="form-text">Выдавать можно только единицу со статусом «Доступна».</div>
+                            </div>
+                        </div>
+
+                        <!-- Фото для плиточного вида каталога. При правке показывается текущее фото; его можно
+                             заменить новым файлом или удалить отметкой. maxPhotoBytes — предел размера в байтах. -->
+                        <div class="mt-4 pt-3 border-top">
+                            <label for="photo" class="form-label">Фото
+                                <span class="text-muted fw-normal small">(для плиточного вида каталога)</span>
+                            </label>
+                            <div class="d-flex flex-wrap align-items-start gap-3">
+                                <img th:if="${hasPhoto}" class="item-photo-preview" th:src="@{/inventory/{id}/photo(id=${itemId})}"
+                                     th:alt="${'Фото: ' + form.name}">
+                                <div th:unless="${hasPhoto}" class="item-photo-preview item-photo-empty d-flex align-items-center justify-content-center text-muted small">
+                                    Нет фото
+                                </div>
+                                <div class="flex-grow-1">
+                                    <input type="file" class="form-control" id="photo" name="photo"
+                                           accept="image/jpeg,image/png,image/gif" th:attr="data-max=${maxPhotoBytes}">
+                                    <div class="form-text">JPEG, PNG или GIF, до 5 МБ. Картинка уменьшится до 900 пикселей по большей стороне.</div>
+                                    <div class="form-check mt-2" th:if="${hasPhoto}">
+                                        <input class="form-check-input" type="checkbox" name="removePhoto" value="true" id="removePhoto">
+                                        <label class="form-check-label" for="removePhoto">Удалить текущее фото</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-2 mt-4">
+                            <button type="submit" class="btn btn-primary guard-submit">Сохранить</button>
+                            <a class="btn btn-outline-secondary" th:href="@{/inventory}">Отмена</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+
+</body>
+</html>

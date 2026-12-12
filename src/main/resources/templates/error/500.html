@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<!-- Страница ошибки 500: непредвиденная ошибка сервера. Подробности пишутся в журнал, пользователю не показываются. -->
+<html xmlns:th="http://www.thymeleaf.org" th:with="title='Внутренняя ошибка сервера', page='error'" lang="ru">
+<head th:replace="~{fragments/header :: head(${title})}"></head>
+<body>
+
+<nav th:replace="~{fragments/header :: nav(${page})}"></nav>
+
+<main class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-6 text-center">
+            <div class="display-1 text-muted">500</div>
+            <h1 class="h3" th:text="${title}">Внутренняя ошибка сервера</h1>
+            <p class="text-muted"
+               th:text="${message != null and !message.isBlank() ? message : 'Внутренняя ошибка сервера. Данные не изменены. Обновите страницу или вернитесь на главную.'}">
+                Внутренняя ошибка сервера.
+            </p>
+            <p class="text-muted small">Сообщение об ошибке записано в журнал сервера. Если ошибка повторяется, сообщите о ней администратору.</p>
+            <a class="btn btn-primary" th:href="@{/}">На главную</a>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+
+</body>
+</html>

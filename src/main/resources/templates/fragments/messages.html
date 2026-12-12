@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<!--
+  Вывод сообщений после перехода между страницами. Атрибуты success и error в модель
+  добавляет контроллер: сообщение об успехе или о причине отказа хранится до следующего запроса.
+-->
+<html xmlns:th="http://www.thymeleaf.org" lang="ru">
+<body>
+
+<div th:fragment="messages" th:remove="tag">
+    <div class="alert alert-success" th:if="${success}" role="status">
+        <span th:text="${success}">Сообщение об успешном действии</span>
+    </div>
+    <div class="alert alert-danger" th:if="${error}" role="alert">
+        <span th:text="${error}">Сообщение об ошибке</span>
+    </div>
+</div>
+
+</body>
+</html>

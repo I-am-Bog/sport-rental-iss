@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<!--
+  Статистика за выбранный период. Четыре показателя: число пользователей, среднее время
+  аренды, выручка и популярные категории. Последний показатель выводится диаграммой:
+  таблица строится шаблоном, а скрипт js/statistics.js читает из нее названия и числа
+  и рисует столбчатую диаграмму Chart.js. Если Chart.js не загрузился, скрипт рисует
+  те же столбцы средствами CSS, поэтому диаграмма видна в любом случае.
+  Сотруднику доступны среднее время и диаграмма, число пользователей и выручка — только администратору.
+-->
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:with="title='Статистика', page='statistics'"
+      lang="ru">
+<head th:replace="~{fragments/header :: head(${title})}"></head>
+<body>
+
+<nav th:replace="~{fragments/header :: nav(${page})}"></nav>
+
+<main class="container py-4">
+    <h1 class="h3 mb-3" th:text="${title}">Статистика</h1>
+
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <div class="alert alert-warning" th:if="${notice}" role="status" th:text="${notice}">
+        Пояснение к периоду
+    </div>
+
+    <form method="get" th:attr="action=@{/statistics}" class="row g-2 mb-3" aria-label="Период статистики">
+        <div class="col-6 col-md-3">
+            <label class="form-label small mb-1" for="from">Начало периода</label>
+            <input type="date" class="form-control" id="from" name="from"
+                   th:value="${#temporals.format(summary.from(), 'yyyy-MM-dd')}">
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label small mb-1" for="to">Конец периода</label>
+            <input type="date" class="form-control" id="to" name="to"
+                   th:value="${#temporals.format(summary.to(), 'yyyy-MM-dd')}">
+        </div>
+        <div class="col-6 col-md-2 d-flex align-items-end">
+            <button type="submit" class="btn btn-primary w-100">Показать</button>
+        </div>
+        <div class="col-6 col-md-2 d-flex align-items-end">
+            <a class="btn btn-outline-secondary w-100" th:href="@{/statistics}"
+               th:text="${'Последние ' + periodDays + ' дней'}">Последние 30 дней</a>
+        </div>
+    </form>
+
+    <!-- Строка периода стоит вплотную к показателям, как строка «Всего единиц» над каталогом. -->
+    <p class="text-muted small mb-3">
+        Период: с <span th:text="${#temporals.format(summary.from(), 'dd.MM.yyyy')}">01.01.2026</span>
+        по <span th:text="${#temporals.format(summary.to(), 'dd.MM.yyyy')}">31.01.2026</span> включительно.
+        Среднее время считается по завершенным арендам, категории — по арендам, начавшимся в периоде.
+    </p>
+
+    <div class="row g-3">
+        <div class="col-12 col-md-6" sec:authorize="hasRole('ADMIN')">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Зарегистрированных пользователей</div>
+                    <div class="stat-value" th:text="${summary.userCount()}">12</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-md-6">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Среднее время аренды</div>
+                    <div class="stat-value" th:text="${averageDuration}">12 ч 30 мин</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12" sec:authorize="hasRole('ADMIN')">
+            <div class="card">
+                <div class="card-body">
+                    <div class="text-muted small">Выручка за период (все платежи)</div>
+                    <div class="stat-value">
+                        <span th:text="${#numbers.formatDecimal(summary.revenue(), 1, 'WHITESPACE', 2, 'COMMA')}">125 000,00</span> ₽
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12">
+            <div class="card">
+                <div class="card-body">
+                    <h2 class="h5 card-title">Популярные категории инвентаря</h2>
+                    <p class="text-muted small mb-3">Число аренд по категориям за период, по убыванию.</p>
+                    <!-- Диаграмма: canvas заполняет Chart.js, а при его отсутствии скрипт ставит на его место
+                         столбцы из CSS. Если за период аренд не было, выводится текст вместо пустой рамки. -->
+                    <div class="chart-box" th:if="${!#lists.isEmpty(summary.categories())}">
+                        <canvas id="category-chart" role="img"
+                                aria-label="Столбчатая диаграмма числа аренд по категориям инвентаря"></canvas>
+                    </div>
+                    <p class="text-muted text-center my-5 mb-0" th:if="${#lists.isEmpty(summary.categories())}">
+                        За выбранный период аренд не было
+                    </p>
+                    <!-- Данные для скрипта: название категории и атрибут data-value второй ячейки — число аренд. -->
+                    <table id="category-table" class="table table-sm mt-3 mb-0" th:if="${!#lists.isEmpty(summary.categories())}">
+                        <caption class="visually-hidden">Число аренд по категориям за период</caption>
+                        <thead>
+                        <tr>
+                            <th scope="col">Категория</th>
+                            <th scope="col" class="text-end">Аренд за период</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="row : ${summary.categories()}">
+                            <td th:text="${row.category()}">Лыжи</td>
+                            <td class="text-end" th:text="${row.rentals()}" th:attr="data-value=${row.rentals()}">5</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <p class="text-muted small mt-3 mb-0" sec:authorize="hasRole('STAFF')">
+        Число пользователей и выручка доступны только администратору.
+    </p>
+</main>
+
+<script th:src="@{/webjars/chart.js/4.6.2/dist/chart.umd.min.js}"></script>
+<script th:src="@{/js/statistics.js}"></script>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+
+</body>
+</html>

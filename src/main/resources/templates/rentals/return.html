@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<!--
+  Прием инвентаря. Доступно только сотруднику. Сотрудник указывает фактическое время возврата,
+  состояние инвентаря и его статус после возврата, может начислить штраф за повреждение.
+  Штраф за просрочку система считает сама. Кнопка «Рассчитать штраф» отправляет форму
+  с параметром preview и снова показывает страницу с расчетом, не сохраняя ничего.
+-->
+<html xmlns:th="http://www.thymeleaf.org" th:with="title='Прием инвентаря', page='rentals'" lang="ru">
+<head th:replace="~{fragments/header :: head(${title})}"></head>
+<body>
+
+<nav th:replace="~{fragments/header :: nav(${page})}"></nav>
+
+<main class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-10 col-xl-8">
+            <h1 class="h3 mb-3" th:text="${title}">Прием инвентаря</h1>
+
+            <div th:replace="~{fragments/messages :: messages}"></div>
+
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h2 class="h6 text-uppercase text-muted mb-3">Аренда №<span th:text="${rental.id}">12</span></h2>
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4">Клиент</dt>
+                        <dd class="col-sm-8" th:text="${rental.customer.fullName}">Иванов Иван Иванович</dd>
+                        <dt class="col-sm-4">Инвентарь</dt>
+                        <dd class="col-sm-8" th:text="${rental.item.inventoryNumber + ' — ' + rental.item.name}">СН-001 — Сноуборд</dd>
+                        <dt class="col-sm-4">Выдана</dt>
+                        <dd class="col-sm-8" th:text="${#temporals.format(rental.startTime, 'dd.MM.yyyy HH:mm')}">25.11.2026 10:00</dd>
+                        <dt class="col-sm-4">Возврат по плану</dt>
+                        <dd class="col-sm-8" th:text="${#temporals.format(rental.plannedEnd, 'dd.MM.yyyy HH:mm')}">26.11.2026 10:00</dd>
+                        <dt class="col-sm-4">Оплачено за аренду</dt>
+                        <dd class="col-sm-8">
+                            <span th:text="${#numbers.formatDecimal(rental.totalCost, 1, 'WHITESPACE', 2, 'COMMA')}">1 200,00</span> ₽
+                        </dd>
+                    </dl>
+                </div>
+            </div>
+
+            <form th:action="@{/rentals/{id}/return(id=${rental.id})}" th:object="${form}" method="post" novalidate>
+                <div class="card">
+                    <div class="card-body p-4">
+                        <div class="alert alert-danger" th:if="${error}" role="alert" th:text="${error}">
+                            Сообщение об ошибке
+                        </div>
+                        <div class="alert alert-danger" th:if="${#fields.hasGlobalErrors()}" role="alert">
+                            <div th:each="err : ${#fields.errors('global')}" th:text="${err}">Сообщение об ошибке</div>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label for="actualEnd" class="form-label">Дата и время возврата</label>
+                                <input type="datetime-local" class="form-control" id="actualEnd" th:field="*{actualEnd}"
+                                       th:value="${form.actualEnd != null ? #temporals.format(form.actualEnd, 'yyyy-MM-dd''T''HH:mm') : ''}"
+                                       th:classappend="${#fields.hasErrors('*{actualEnd}')} ? 'is-invalid'">
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('*{actualEnd}')}"
+                                     th:errors="*{actualEnd}">Сообщение об ошибке</div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label for="damageFee" class="form-label">Штраф за повреждение, ₽</label>
+                                <input type="number" class="form-control" id="damageFee" th:field="*{damageFee}"
+                                       th:value="${form.damageFee != null and form.damageFee.signum() > 0 ? form.damageFee.toPlainString() : ''}"
+                                       th:classappend="${#fields.hasErrors('*{damageFee}')} ? 'is-invalid'"
+                                       step="0.01" min="0" inputmode="decimal" aria-describedby="damageFee-help">
+                                <div id="damageFee-help" class="form-text">Ноль или пустое поле — штрафа нет.</div>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('*{damageFee}')}"
+                                     th:errors="*{damageFee}">Сообщение об ошибке</div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label for="condition" class="form-label">Состояние инвентаря после возврата</label>
+                                <select class="form-select" id="condition" th:field="*{condition}"
+                                        th:classappend="${#fields.hasErrors('*{condition}')} ? 'is-invalid'">
+                                    <option th:each="c : ${conditions}" th:value="${c}" th:text="${c.label}"></option>
+                                </select>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('*{condition}')}"
+                                     th:errors="*{condition}">Сообщение об ошибке</div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label for="status" class="form-label">Статус единицы после возврата</label>
+                                <select class="form-select" id="status" th:field="*{status}"
+                                        th:classappend="${#fields.hasErrors('*{status}')} ? 'is-invalid'"
+                                        aria-describedby="status-help">
+                                    <option th:each="s : ${itemStatuses}" th:value="${s}" th:text="${s.label}"></option>
+                                </select>
+                                <div id="status-help" class="form-text">
+                                    Поврежденному инвентарю нужен статус «В ремонте» или «Списана».
+                                </div>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('*{status}')}"
+                                     th:errors="*{status}">Сообщение об ошибке</div>
+                            </div>
+                        </div>
+
+                        <div class="alert alert-warning mt-4 mb-0" th:if="${lateFee != null and lateFee.signum() > 0}" role="status">
+                            Штраф за просрочку: <strong
+                                th:text="${#numbers.formatDecimal(lateFee, 1, 'WHITESPACE', 2, 'COMMA')}">300,00</strong> ₽
+                            <div class="small">
+                                Штраф = P × цена часа × K, где P — число просроченных часов (каждый начатый час считается целиком),
+                                K = <span th:text="${lateFeeFactor}">1.5</span>.
+                            </div>
+                        </div>
+                        <div class="alert alert-success mt-4 mb-0" th:if="${lateFee != null and lateFee.signum() == 0}" role="status">
+                            Инвентарь возвращается в срок, штраф за просрочку не начисляется.
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-2 mt-4">
+                            <button type="submit" name="preview" value="1" class="btn btn-outline-primary">Рассчитать штраф</button>
+                            <button type="submit" class="btn btn-primary guard-submit">Принять инвентарь</button>
+                            <!-- Отмена возвращает к полной таблице аренд, как и сам прием инвентаря. -->
+                            <a class="btn btn-outline-secondary" th:href="@{/rentals}">Отмена</a>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+
+</body>
+</html>

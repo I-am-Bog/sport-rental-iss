@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<!--
+  Страница входа. Логин и пароль проверяет Spring Security, поэтому у формы нет объекта модели.
+  Сообщение о результате входа выбирается по параметру адреса: error, blocked, attempts или logout.
+  attempts — число минут, на которое закрыт вход после нескольких неудачных попыток подряд.
+-->
+<html xmlns:th="http://www.thymeleaf.org" th:with="title='Вход', page='login'" lang="ru">
+<head th:replace="~{fragments/header :: head(${title})}"></head>
+<body>
+
+<nav th:replace="~{fragments/header :: nav(${page})}"></nav>
+
+<main class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-7 col-lg-5">
+            <div class="card">
+                <div class="card-body p-4">
+                    <h1 class="h3 card-title mb-3" th:text="${title}">Вход</h1>
+
+                    <div class="alert alert-danger" th:if="${param.error}" role="alert">
+                        Неверный логин или пароль. Проверьте введенные данные и повторите попытку.
+                    </div>
+                    <div class="alert alert-danger" th:if="${attempts != null}" role="alert">
+                        Слишком много неудачных попыток входа. Повторите через
+                        <span th:text="${attempts}">5</span> мин.
+                    </div>
+                    <div class="alert alert-danger" th:if="${param.blocked}" role="alert">
+                        Учетная запись заблокирована. Обратитесь к администратору.
+                    </div>
+                    <div class="alert alert-success" th:if="${param.logout}" role="status">
+                        Вы вышли из системы.
+                    </div>
+
+                    <p class="text-muted">
+                        Система доступна только зарегистрированным пользователям.
+                        Гость может войти в учетную запись, зарегистрироваться или прочитать страницу об авторе.
+                    </p>
+
+                    <form th:action="@{/login}" method="post">
+                        <div class="mb-3">
+                            <label for="username" class="form-label">Логин</label>
+                            <input type="text" class="form-control" id="username" name="username"
+                                   autocomplete="username" placeholder="login" required autofocus>
+                        </div>
+                        <div class="mb-3">
+                            <label for="password" class="form-label">Пароль</label>
+                            <input type="password" class="form-control" id="password" name="password"
+                                   autocomplete="current-password" placeholder="••••••••" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Войти</button>
+                    </form>
+
+                    <p class="mt-3 mb-0">
+                        Нет учетной записи? <a th:href="@{/register}">Зарегистрируйтесь</a>.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+
+</body>
+</html>

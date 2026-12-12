@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<!--
+  Общие части таблиц с данными.
+  sort  — заголовок столбца со ссылкой сортировки;
+  pager — переходы между страницами таблицы.
+  Атрибут links (объект ListParams.TableLinks) добавляет в модель контроллер вместе с таблицей:
+  он хранит действующие фильтры, столбец и направление сортировки и собирает адреса ссылок.
+-->
+<html xmlns:th="http://www.thymeleaf.org" lang="ru">
+<body>
+
+<!-- title — подпись столбца, field — ключ столбца.
+     Фрагмент вставляется внутрь тега th командой th:insert, чтобы заголовок остался ячейкой таблицы.
+     Отсортированный столбец помечен стрелкой, повторный щелчок меняет направление. -->
+<a th:fragment="sort(title, field)" th:href="@{${links.sort(field)}}" class="table-sort">
+    <span th:text="${title}">Столбец</span>
+    <span th:if="${links.sortField == field}" th:text="${links.direction == 'asc'} ? '▲' : '▼'" aria-hidden="true">▲</span>
+</a>
+
+<nav th:fragment="pager(data)" th:if="${data.totalPages > 1}" class="mt-3" aria-label="Страницы таблицы">
+    <ul class="pagination justify-content-center flex-wrap">
+        <li class="page-item" th:classappend="${!data.hasPrevious()} ? 'disabled'">
+            <a class="page-link" th:href="@{${links.page(0)}}">В начало</a>
+        </li>
+        <li class="page-item" th:classappend="${!data.hasPrevious()} ? 'disabled'">
+            <a class="page-link" th:href="@{${links.page(data.number - 1)}}">Предыдущая</a>
+        </li>
+        <li class="page-item disabled">
+            <span class="page-link">Страница <span th:text="${data.number + 1}">1</span> из <span th:text="${data.totalPages}">1</span></span>
+        </li>
+        <li class="page-item" th:classappend="${!data.hasNext()} ? 'disabled'">
+            <a class="page-link" th:href="@{${links.page(data.number + 1)}}">Следующая</a>
+        </li>
+        <li class="page-item" th:classappend="${!data.hasNext()} ? 'disabled'">
+            <a class="page-link" th:href="@{${links.page(data.totalPages - 1)}}">В конец</a>
+        </li>
+    </ul>
+</nav>
+
+</body>
+</html>

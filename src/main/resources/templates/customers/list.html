@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<!--
+  База клиентов. Доступна только сотруднику. Поиск по имени, телефону и почте, сортировка
+  по столбцам и страницы. Запись выведена через th:text, поэтому введенный в поле текст
+  показывается как обычный текст, а не как разметка.
+  Удаленный клиент остается в списке с серой пометкой «(удалён)»: его завершенные аренды
+  сохраняются в истории. Справа от ФИО серым выводится номер карточки, чтобы различать
+  клиентов с одинаковыми фамилиями.
+-->
+<html xmlns:th="http://www.thymeleaf.org" th:with="title='Клиенты', page='customers'" lang="ru">
+<head th:replace="~{fragments/header :: head(${title})}"></head>
+<body>
+
+<nav th:replace="~{fragments/header :: nav(${page})}"></nav>
+
+<main class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h3 mb-0" th:text="${title}">Клиенты</h1>
+        <a class="btn btn-primary" th:href="@{/customers/new}">Добавить клиента</a>
+    </div>
+
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <form method="get" th:attr="action=@{/customers}" class="row g-2 mb-3" role="search" aria-label="Поиск клиента">
+        <div class="col-12 col-md-6">
+            <label class="form-label small mb-1" for="search">Поиск по ФИО, телефону или почте</label>
+            <input type="search" class="form-control" id="search" name="search" th:value="${search}"
+                   placeholder="Иванов">
+        </div>
+        <div class="col-6 col-md-2 d-flex align-items-end">
+            <button type="submit" class="btn btn-primary w-100">Найти</button>
+        </div>
+        <div class="col-6 col-md-2 d-flex align-items-end">
+            <a class="btn btn-outline-secondary w-100" th:href="@{/customers}">Сбросить</a>
+        </div>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table table-striped table-hover align-middle">
+            <thead>
+            <tr>
+                <th scope="col" th:insert="~{fragments/table :: sort('Фамилия, имя, отчество', 'name')}"></th>
+                <th scope="col" th:insert="~{fragments/table :: sort('Телефон', 'phone')}"></th>
+                <th scope="col" th:insert="~{fragments/table :: sort('Электронная почта', 'email')}"></th>
+                <th scope="col">Действия</th>
+            </tr>
+            </thead>
+            <tbody>
+            <!-- c — карточка клиента; серые пометки: (номер карточки) и, для удаленного, (удалён). -->
+            <tr th:each="c : ${customers}" th:classappend="${c.deleted} ? 'table-secondary'">
+                <td>
+                    <span th:text="${c.fullName}">Иванов Иван Иванович</span>
+                    <span class="text-muted small ms-1" th:text="${'(' + c.id + ')'}">(12)</span>
+                    <span class="text-muted small ms-1" th:if="${c.deleted}">(удалён)</span>
+                </td>
+                <td th:text="${c.phone}">+7 900 123-45-67</td>
+                <td th:text="${c.email != null and !c.email.isBlank() ? c.email : '—'}">mail@example.ru</td>
+                <td class="text-nowrap">
+                    <div class="d-flex flex-wrap gap-1">
+                        <a class="btn btn-sm btn-outline-secondary" th:href="@{/customers/{id}/edit(id=${c.id})}">Изменить</a>
+                        <a class="btn btn-sm btn-outline-primary" th:href="@{/rentals(customer=${c.id})}"
+                           title="Аренды этого клиента">Аренды</a>
+                        <form th:unless="${c.deleted}" th:action="@{/customers/{id}/delete(id=${c.id})}" method="post"
+                              onsubmit="return confirm('Удалить карточку клиента? Завершенные аренды останутся в истории.')">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Удалить</button>
+                        </form>
+                        <form th:if="${c.deleted}" th:action="@{/customers/{id}/restore(id=${c.id})}" method="post">
+                            <button type="submit" class="btn btn-sm btn-outline-success">Восстановить</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(customers.content)}">
+                <td colspan="4" class="text-center text-muted py-4">По вашему запросу ничего не найдено</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <nav th:replace="~{fragments/table :: pager(${customers})}"></nav>
+</main>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+
+</body>
+</html>

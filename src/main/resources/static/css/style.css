@@ -1,0 +1,408 @@
+/* ==========================================================================
+   Стили проекта поверх Bootstrap: цвет таблиц, отступы форм, вид сообщений,
+   плиточный вид каталога, резервная диаграмма и темная тема.
+   Bootstrap (webjars/bootstrap/5.3.8) подключается раньше этого файла.
+   Темная тема включается атрибутом data-bs-theme="dark" на корневом элементе страницы
+   (js/theme.js); Bootstrap меняет по нему свои цвета, а здесь правятся те цвета,
+   которые заданы в проекте явно.
+   ========================================================================== */
+
+:root {
+    --brand: #1f6f43;
+    --brand-dark: #185634;
+    --brand-light: #8fd3a8;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    background-color: #f4f6f8;
+}
+
+main {
+    flex: 1 0 auto;
+}
+
+/* ---------- Шапка и меню ---------- */
+
+.navbar.app-navbar {
+    background-color: #212529;
+}
+
+.navbar .navbar-brand {
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.navbar .nav-link {
+    padding: 0.5rem 0.7rem;
+}
+
+.navbar .nav-link.active {
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 0.4rem;
+}
+
+/* Кнопка темы: круглый значок справа вверху. Показывается луна (перейти в темную тему)
+   или солнце (перейти в светлую), вторая иконка скрыта. */
+.theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border-radius: 50%;
+}
+
+html:not([data-bs-theme="dark"]) .theme-icon-sun {
+    display: none;
+}
+
+[data-bs-theme="dark"] .theme-icon-moon {
+    display: none;
+}
+
+/* ---------- Таблицы ---------- */
+
+.table-responsive {
+    background-color: #ffffff;
+    border: 1px solid #e3e7eb;
+    border-radius: 0.5rem;
+}
+
+.table {
+    --bs-table-hover-bg: #f0f7f3;
+    margin-bottom: 0;
+}
+
+.table thead th {
+    background-color: #e9eef2;
+    color: #212529;
+    font-weight: 600;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.table thead th a {
+    color: #185634;
+    text-decoration: none;
+    border-bottom: 1px dashed #8fb9a1;
+}
+
+.table thead th a:hover {
+    color: #1f6f43;
+    text-decoration: underline;
+}
+
+.table tbody td {
+    vertical-align: middle;
+}
+
+/* Кнопки действий в таблицах: одной высоты, текст по центру по вертикали. Формы
+   сделаны строчно-flex, чтобы вокруг кнопки не оставалось лишнего места строки. */
+.table-actions .btn,
+.table-actions form {
+    display: inline-flex;
+    align-items: center;
+}
+
+.table-actions .btn,
+.table-actions + form .btn {
+    justify-content: center;
+    line-height: 1.4;
+}
+
+/* Столбец действий таблицы аренд: «Выдать» и «Изменить» не переносятся, «Отменить» (форма
+   после строки кнопок) стоит на следующей строке и той же высоты, что и кнопки строки. */
+.rental-actions {
+    min-width: 10.5rem;
+}
+
+.table-actions + form .btn {
+    line-height: 1.4;
+}
+
+/* ---------- Карточки и формы ---------- */
+
+.card {
+    box-shadow: 0 1px 3px rgba(16, 24, 40, 0.08);
+    border-color: #e3e7eb;
+}
+
+.card-title {
+    color: #185634;
+}
+
+.form-label {
+    font-weight: 500;
+}
+
+.btn-primary {
+    --bs-btn-bg: #1f6f43;
+    --bs-btn-border-color: #1f6f43;
+    --bs-btn-hover-bg: #185634;
+    --bs-btn-hover-border-color: #185634;
+    --bs-btn-active-bg: #134a2c;
+    --bs-btn-active-border-color: #134a2c;
+}
+
+.btn-outline-primary {
+    --bs-btn-color: #1f6f43;
+    --bs-btn-border-color: #1f6f43;
+    --bs-btn-hover-bg: #1f6f43;
+    --bs-btn-hover-border-color: #1f6f43;
+    --bs-btn-active-bg: #1f6f43;
+    --bs-btn-active-border-color: #1f6f43;
+}
+
+.btn-outline-secondary {
+    --bs-btn-color: #4b5563;
+    --bs-btn-border-color: #9aa3ad;
+}
+
+/* Кнопка после отправки формы ждет ответа сервера и не реагирует на повторные нажатия. */
+.btn.guard-submit:disabled,
+.btn.guard-submit.is-waiting {
+    opacity: 0.65;
+    cursor: progress;
+}
+
+/* ---------- Сообщения ---------- */
+
+.alert {
+    border-left-width: 4px;
+}
+
+/* ---------- Каталог: плитки ---------- */
+
+.catalog-tiles .item-card {
+    overflow: hidden;
+}
+
+.item-photo {
+    position: relative;
+    aspect-ratio: 3 / 2;
+    background-color: #e9eef2;
+}
+
+.item-photo-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.item-photo-empty {
+    background-color: #e9eef2;
+    background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.03) 0 10px, transparent 10px 20px);
+}
+
+.item-number {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    background-color: rgba(0, 0, 0, 0.55);
+    color: #ffffff;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.catalog-tiles .card-title {
+    color: #212529;
+}
+
+/* Текущее фото в форме единицы инвентаря */
+.item-photo-preview {
+    width: 160px;
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+    border-radius: 0.375rem;
+    border: 1px solid #dee2e6;
+    flex: 0 0 auto;
+}
+
+/* ---------- Статистика ---------- */
+
+.stat-value {
+    color: #185634;
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.chart-box {
+    position: relative;
+    height: 320px;
+}
+
+/* Резервная диаграмма (если Chart.js недоступен): строка на категорию. */
+.chart-fallback {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.4rem;
+    height: 100%;
+    overflow: auto;
+    padding: 0.25rem 0;
+}
+
+.chart-fallback-title {
+    text-align: center;
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+}
+
+.chart-fallback-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.chart-fallback-label {
+    flex: 0 0 35%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: right;
+    font-size: 0.875rem;
+}
+
+.chart-fallback-track {
+    flex: 1 1 auto;
+    height: 1.3rem;
+    background-color: rgba(127, 127, 127, 0.15);
+    border-radius: 0.25rem;
+    overflow: hidden;
+}
+
+.chart-fallback-bar {
+    height: 100%;
+    min-width: 2px;
+    background-color: rgba(31, 111, 67, 0.8);
+    border: 1px solid rgba(24, 86, 52, 1);
+    border-radius: 0.25rem;
+}
+
+.chart-fallback-value {
+    flex: 0 0 2.5rem;
+    font-size: 0.875rem;
+}
+
+/* ---------- Темная тема ---------- */
+
+[data-bs-theme="dark"] body {
+    background-color: #1a1d21;
+}
+
+[data-bs-theme="dark"] .navbar.app-navbar {
+    background-color: #14171a !important;
+}
+
+/* Строка кнопок в столбце действий таблицы аренд: «Выдать» и «Изменить» всегда в одну строку,
+   столбец расширяется под них, а «Отменить» (форма после строки кнопок) остается на следующей строке. */
+.table-actions {
+    flex-wrap: nowrap !important;
+}
+
+td.text-nowrap:has(.table-actions) {
+    min-width: max-content;
+}
+
+[data-bs-theme="dark"] .table-responsive {
+    background-color: var(--bs-body-bg);
+    border-color: var(--bs-border-color);
+}
+
+[data-bs-theme="dark"] .table {
+    --bs-table-hover-bg: rgba(255, 255, 255, 0.06);
+    --bs-table-striped-bg: rgba(255, 255, 255, 0.04);
+}
+
+[data-bs-theme="dark"] .table thead th {
+    background-color: #2b3035;
+    color: #f1f3f5;
+}
+
+[data-bs-theme="dark"] .table thead th a {
+    color: #8fd3a8;
+    border-bottom-color: #5f8f73;
+}
+
+[data-bs-theme="dark"] .table thead th a:hover {
+    color: #b3e3c6;
+}
+
+[data-bs-theme="dark"] .card {
+    border-color: var(--bs-border-color);
+    box-shadow: none;
+}
+
+[data-bs-theme="dark"] .card-title,
+[data-bs-theme="dark"] .stat-value {
+    color: #8fd3a8;
+}
+
+[data-bs-theme="dark"] .btn-primary {
+    --bs-btn-bg: #2e8b57;
+    --bs-btn-border-color: #2e8b57;
+    --bs-btn-hover-bg: #35a066;
+    --bs-btn-hover-border-color: #35a066;
+    --bs-btn-active-bg: #277a4c;
+    --bs-btn-active-border-color: #277a4c;
+}
+
+[data-bs-theme="dark"] .btn-outline-primary {
+    --bs-btn-color: #8fd3a8;
+    --bs-btn-border-color: #8fd3a8;
+    --bs-btn-hover-bg: #8fd3a8;
+    --bs-btn-hover-border-color: #8fd3a8;
+    --bs-btn-hover-color: #16191d;
+    --bs-btn-active-bg: #8fd3a8;
+    --bs-btn-active-border-color: #8fd3a8;
+    --bs-btn-active-color: #16191d;
+}
+
+[data-bs-theme="dark"] .btn-outline-secondary {
+    --bs-btn-color: #c7cdd4;
+    --bs-btn-border-color: #6c757d;
+}
+
+[data-bs-theme="dark"] .item-photo,
+[data-bs-theme="dark"] .item-photo-empty {
+    background-color: #2b3035;
+}
+
+[data-bs-theme="dark"] .catalog-tiles .card-title {
+    color: #f1f3f5;
+}
+
+[data-bs-theme="dark"] .item-photo-preview {
+    border-color: var(--bs-border-color);
+}
+
+[data-bs-theme="dark"] .chart-fallback-track {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+[data-bs-theme="dark"] .chart-fallback-bar {
+    background-color: rgba(104, 182, 132, 0.85);
+    border-color: #8fd3a8;
+}
+
+[data-bs-theme="dark"] .footer {
+    background-color: #2b3035;
+}
+
+/* Столбец действий таблицы аренд: столбец не уже двух кнопок, поэтому «Выдать» и «Изменить»
+   остаются в одной строке; «Отменить» (форма после строки кнопок) стоит на следующей строке
+   и той же высоты, что и кнопки строки. */
+td.text-nowrap:has(> .table-actions) {
+    min-width: 10.5rem;
+}
+
+.table-actions + form .btn {
+    line-height: 1.4;
+}
