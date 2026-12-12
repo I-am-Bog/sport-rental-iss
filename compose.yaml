@@ -1,0 +1,32 @@
+# База данных приложения. Этот файл при старте приложения читает Spring Boot (зависимость
+# spring-boot-docker-compose в pom.xml): он сам выполняет «docker compose up», ждет готовности
+# базы и только потом подключается к ней. Отдельно запускать Docker не нужно — достаточно,
+# чтобы был запущен Docker Desktop (он может запускаться вместе с Windows).
+#
+# Параметры подключения здесь и в application.properties одинаковые: база sportrental,
+# пользователь rental, пароль rental, порт 5432. Если меняете их здесь, поменяйте и там.
+#
+# Данные лежат в именованном томе sport-rental-db-data и не пропадают ни при остановке
+# контейнера, ни при закрытии приложения. Сбросить базу: docker compose down -v
+services:
+  postgres:
+    image: postgres:17
+    container_name: sport-rental-db
+    environment:
+      POSTGRES_DB: sportrental
+      POSTGRES_USER: rental
+      POSTGRES_PASSWORD: rental
+    ports:
+      - "5432:5432"
+    volumes:
+      - sport-rental-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rental -d sportrental"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    # Контейнер остается работать после закрытия приложения и поднимается вместе с Docker.
+    restart: unless-stopped
+
+volumes:
+  sport-rental-db-data:
